@@ -1,0 +1,30 @@
+---------------------- Network_File_Service ( NFS ) ----------------------
+
+ON SERVER MACHINE ( CENTOS )
+sudo systemctl status nfs-server
+sudo yum install nfs-utils -y
+sudo mkdir /hpcsa-data
+sudo chmod o+w /hpcsa-data
+sudo vi /hpcsa-data/test.txt 
+    This file is on Server ( Dummy Data )
+sudo vim /etc/exports
+    /hpcsa-data *(rw)
+sudo systemctl start nfs-server
+sudo exportfs -a
+ip -br a
+showmount -e 192.168.76.81 (servers or self machine ip)
+sudo firewall-cmd --get-services | grep nfs
+sudo firewall-cmd --add-services={nfs,nfs3,rpc-bind,mountd}
+sudo exportfs -a
+
+-------------------------------------------------------------------
+ON CLIENT MACHINE ( CENTOS )
+showmount -e < server ip 192.168.76.81 >
+sudo yum install nfs-utils
+showmount -e 192.168.76.81
+sudo mkdir /nfs-data
+sudo mount -t nfs 192.168.76.81:/hpcsa-data /nfs-data
+cd /nfs-data
+ls -all
+sudo vim client1-file.txt
+ls -all
