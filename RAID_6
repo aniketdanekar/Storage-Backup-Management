@@ -1,0 +1,28 @@
+------------------- RAID 6 -------------------
+Statement :- Create a RAID 6 Array using 4 HDDs and mount in /exam directory, simulate failure of 2 HDDs and check if data is available ? Re-add both the Hard disks
+
+Steps to Configure it (Lab Environment On VMWare)
+
+1. Add 4 Hard Disks in VMWare
+lsblk
+cat /proc/mdstat
+sudo mdadm --create /dev/md0 --level=6 --raid-devices=4 /dev/sdb /dev/sdc /dev/sdd /dev/sde
+cat /proc/mdstat
+sudo mkfs.xfs -f /dev/md0
+sudo mkdir /exam
+sudo mount -t xfs /dev/md0 /exam
+cd /exam
+sudo cp /etc/fstab /etc/inittab /etc/hosts .
+ls
+sudo mdadm /dev/md0 --fail /dev/sdb
+sudo mdadm /dev/md0 --fail /dev/sdc
+cat /proc/mdstat
+sudo mdadm -D /dev/md0
+ls
+sudo mdadm /dev/md0 --remove /dev/sdb
+sudo mdadm /dev/md0 --remove /dev/sdc
+sudo mdadm /dev/md0 --add /dev/sdb
+sudo mdadm /dev/md0 --add /dev/sdc
+sudo mdadm -D /dev/md0
+cat /proc/mdstat
+ls
