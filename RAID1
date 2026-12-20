@@ -1,0 +1,40 @@
+------------------------ RAID 1 -------------------------
+Situation :- Configure a VM with 3-HDD Create a raid 1 array with 2 HDD and add 1 hard disk ans a spare hard disk, mount the array in the dir /data.
+
+Steps To Configure :-
+
+------------------------------------------------------------------------------------------------------------
+1. Add 3-HDDs in VM
+mdadm -h (check if the software is installed or not)
+cat /proc/mdstat
+lsblk
+sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb /dev/sdc --spare-disk=1 /dev/sdd
+cat /proc/mdstat
+sudo mkfs.xfs -f /dev/md0
+sudo mkdir /data
+sudo mount -t xfs /dev/md0 /data
+cd /data
+copy the data or create some files in it ( sudo cp /etc/fstab /etc/inittab /etc/hosts . )
+To mount permenantly => create entry in /etc/fstab at end of file ( /dev/md0 /data auto defaults 0 0 )
+
+------------------------------------------------------------------------------------------------------------
+2. Fail the Disk
+sudo mdadm /dev/md0 --fail /dev/sdb
+cd /data 
+ls (the data should exist and show)
+
+------------------------------------------------------------------------------------------------------------
+3. Now attach the New Hard Disk and follow the Steps
+lsblk 
+suod mdadm --manage /dev/md0 --add /dev/sdb
+cat /proc/mdstat
+
+------------------------------------------------------------------------------------------------------------
+4. Deleting the Disk
+sudo umount /dev/md0
+sudo mdadm --stop /dev/md0
+cat /proc/mdstat
+lsblk -o NAME, SIZE, FSTYPE, TYPE, MOUNTPOINT (it shows the signature of RAID-1)
+sudo mdadm --zero-superblock /dev/sdb
+sudo mdadm --zero-superblock /dev/sdc
+lsblk -o NAME, SIZE, FSTYPE, TYPE, MOUNTPOINT
