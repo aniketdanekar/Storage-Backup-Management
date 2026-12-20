@@ -1,0 +1,113 @@
+Lab Guide: LVM Snapshot and Merge Recovery ( Update the Variable names like Directory etc According to requirements )
+
+Objective:- Using the existing volume group demo_vg, you will create a 2 GB logical volume, put an ext4 filesystem on it, take a 512 MB snapshot, damage the data, and then restore it by merging the snapshot back into the origin volume.
+
+Prerequisites:-
+1. A Linux system (RHEL, Rocky, Ubuntu or similar) with the lvm2 package installed.
+2. Root access or sudo privileges.
+3. An existing volume group named demo_vg with at least 10 GB free (we use 2 GB + 0.5 GB, and the rest is headroom).
+
+Run all commands as root. If you are using a regular account, prefix each command with sudo, or start a root shell with sudo -i.
+
+--------------------------------------------------------------------------------------------------------------
+Step 0: Check the Environment
+
+0.1 Confirm that the volume group exists and has enough free space:
+- vgs demo_vg
+0.2 Make sure no logical volume with the same names already exists:
+- lvs demo_vg
+
+--------------------------------------------------------------------------------------------------------------
+Step 1: Create, Format and Mount reports_lv
+
+1.1 Create the 2 GB logical volume:
+- lvcreate -L 2G -n reports_lv demo_vg
+1.2 Verify it:
+- lvs demo_vg
+1.3 Format it with ext4:
+- mkfs.ext4 /dev/demo_vg/reports_lv
+1.4 Create the mount point and mount the volume:
+- mkdir /reports
+- mount /dev/demo_vg/reports_lv /reports
+1.5 Confirm the mount:
+- df -khT /reports
+
+--------------------------------------------------------------------------------------------------------------
+Step 2: Create Sample Files and the Snapshot
+
+2.1 Create four sample files in /reports:
+- echo "Q1 sales report - original content" > /reports/report1.txt
+- echo "Q2 sales report - original content" > /reports/report2.txt
+- echo "Q3 sales report - original content" > /reports/report3.txt
+- echo "Q4 sales report - original content" > /reports/report4.txt
+2.2 Write the data to disk and list the files:
+- sync
+- ls -l /reports
+2.3 Record a checksum of each file. Save the list outside /reports so it is not affected by the restore:
+- cd /reports
+- sha256sum report*.txt > /root/reports_original.sha256
+- cat /root/reports_original.sha256
+- cd /
+2.4 Create the 512 MB snapshot named reports_snap:
+- lvcreate -L 512M -s -n reports_snap /dev/demo_vg/reports_lv
+2.5 Inspect the result:
+- lvs -a demo_vg
+2.6 Check the content in the  snapshot created to verify the files (Totally Optional):
+- mkdir /mnt/snapcheck
+- mount -o ro /dev/demo_vg/reports_snap /mnt/snapcheck
+- ls /mnt/snapcheck
+- umount /mnt/snapcheck
+- rmdir /mnt/snapcheck
+
+--------------------------------------------------------------------------------------------------------------
+Step 3: Damage the Data, Merge the Snapshot, Verify
+
+===============================================================================
+3A. Modify and delete the sample files
+3.1 Modify two files, delete one, and add a new file:
+- echo "TAMPERED DATA" > /reports/report1.txt
+- echo "extra line appended" >> /reports/report2.txt
+- rm /reports/report3.txt
+- echo "created after snapshot" > /reports/report5.txt
+- sync
+3.2 Look at the current state:
+- ls -l /reports
+- cat /reports/report1.txt
+3.3 Prove that the data no longer matches the original checksums:
+- cd /reports
+- sha256sum -c /root/reports_original.sha256
+- cd /
+3.4 Check how much of the snapshot has been used:
+- lvs demo_vg
+
+===============================================================================
+3B. Merge the snapshot to restore the original data
+3.5 Unmount the origin volume first:
+- cd /
+- umount /reports
+3.6 Merge the snapshot into the origin:
+- lvconvert --merge /dev/demo_vg/reports_snap
+3.7 Confirm that the snapshot is gone:
+- lvs demo_vg
+
+===============================================================================
+3C. Verify the recovery
+3.8 Mount the restored volume:
+- mount /dev/demo_vg/reports_lv /reports
+3.9 Check the file list and contents:
+- ls -l /reports
+- cat /reports/report1.txt
+- cat /reports/report2.txt
+- cat /reports/report3.txt
+3.10 Verify with the saved checksums:
+- cd /reports
+- sha256sum -c /root/reports_original.sha256
+- cd /
+
+--------------------------------------------------------------------------------------------------------------
+Step 4. Cleanup
+- umount /reports
+- lvremove -y /dev/demo_vg/reports_lv
+- rmdir /reports
+- rm -f /root/reports_original.sha256
+
