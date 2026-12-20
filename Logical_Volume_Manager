@@ -1,0 +1,80 @@
+-------------------- Logical_Volume_Manager ( LVM ) --------------------
+
+ADD 3 HDDs in VMWare of 40Gb Each
+
+sudo pvcreate /dev/sdb /dev/sdc
+sudo vgcreate vg0 /dev/sdb /dev/sdc
+sudo pgs
+sudo vgs
+sudo lvcreate -L 10G -n lv0 vg0
+sudo lvcreate -L 5G -n lv1 vg0
+sudo lvs
+sudo mkfs.ext4 /dev/vg0/lv0
+sudo mkfs.ext4 /dev/vg0/lv1
+sudo mkdir /lv0-data
+sudo mkdir /lv1-data
+sudo mount -t auto /dev/vg0/lv0 /lv0-data
+sudo mount -t auto /dev/vg0/lv1 /lv1-data
+copy/create some date in the directories /lv0-data and /lv1-data
+df -khT | grep vg
+---------------------------------------------------------------------------
+PARTITION EXTENSION STEPS
+---------------------------------------------------------------------------
+sudo lvextend -L +10G /dev/vg0/lv0
+sudo lvextend -L +14.99G /dev/vg0/lv1
+sudo lvs
+sudo resize2fs /dev/vg0/lv0
+sudo resize2fs /dev/vg0/lv1
+df -khT | grep vg
+---------------------------------------------------------------------------
+PARTITION REDUCTION STEPS
+---------------------------------------------------------------------------
+cd
+suod umount /lv0-data
+sudo e2fsck -f /dev/vg0/lv0
+sudo resize2fs /dev/vg0/lv0 10G
+sudo lvreduce -L 10G /dev/vg0/lv0
+sudo vgs
+sudo mount -t auto /dev/vg0/lv0 /lv0-data
+ls
+---------------------------------------------------------------------------
+ADD NEW STORAGE AND EXTEND THE VOLUME GROUP
+---------------------------------------------------------------------------
+Add New HDD For extra storage 
+sudo vgextend vg0 /dev/sdd
+
+==========================================================================
+LVM USING RAID
+==========================================================================
+
+Statement :- Create a RAID-1 Array in LVM
+             Requirement - 2 HDD in Volume Group
+             Create a RAID-5 Volume in LVM
+             Requirement - 3 HDD in Volume Group
+
+
+Steps Of Configuration
+---------------------------------------------------------------------------
+For RAID-1 
+---------------------------------------------------------------------------
+sudo vgs
+sudo lvcreate --type raid1 -m 1 -L 10G -n lv-rd1 vg0
+cat /proc/mdstat
+sudo mkfs.ext4 /dev/vg0/lv-rd1
+sudo mount -t auto /dev/vg0/lv-rd1 /lv0-data
+
+---------------------------------------------------------------------------
+For RAID-5
+---------------------------------------------------------------------------
+suod lvcreate --type raid5 -L 10G -n lv-rd5 vg0
+sudo vgs
+sudo mkfs.ext4 /dev/vg0/lv-rd5
+sudo mount -t auto /dev/vg0/lv-rd5 /lv1-data
+
+---------------------------------------------------------------------------
+Removing Commands 
+---------------------------------------------------------------------------
+sudo lvremove /dev/vg0/lv-rd1
+sudo lvremove /dev/vg0/lv-rd5
+sudo vgremove vg0
+sudo pvremove /dev/sdb /dev/sdc /dev/sdd
